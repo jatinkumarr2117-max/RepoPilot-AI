@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from uuid import UUID
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -6,7 +8,6 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
-
 from app.schemas.analyses import AnalysisResponse
 
 from app.services.analyses import (
@@ -15,6 +16,10 @@ from app.services.analyses import (
     get_analysis_by_id,
 )
 
+from app.tasks.analysis_tasks import process_analysis
+
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/analyses",
@@ -33,7 +38,7 @@ def start_analysis(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        return create_analysis(
+        analysis = create_analysis(
             db,
             project_id,
             current_user.id,
@@ -44,6 +49,37 @@ def start_analysis(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         )
+
+    try:
+        process_analysis.delay(str(analysis.id))
+
+    except Exception as error:
+        logger.exception(
+            "Failed to submit analysis %s to Celery",
+            analysis.id,
+        )
+
+        try:
+            analysis.status = "failed"
+            analysis.completed_at = datetime.now(timezone.utc)
+            analysis.summary = (
+                "Analysis could not be queued. Please retry."
+            )
+
+            db.commit()
+
+        except Exception:
+            db.rollback()
+            logger.exception(
+                "Failed to record queue submission failure"
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Analysis service is temporarily unavailable. Please retry.",
+        ) from error
+
+    return analysis
 
 
 @router.get(
