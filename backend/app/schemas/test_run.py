@@ -1,8 +1,23 @@
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class TestRunCreate(BaseModel):
+    status: Literal[
+        "pending",
+        "running",
+        "passed",
+        "failed",
+    ] = "pending"
+
+    total_tests: int = Field(default=0, ge=0)
+    passed_tests: int = Field(default=0, ge=0)
+    failed_tests: int = Field(default=0, ge=0)
+    output: str | None = None
 
 
 class TestRunResponse(BaseModel):

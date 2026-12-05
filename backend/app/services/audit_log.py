@@ -11,7 +11,7 @@ def create_audit_log(
     db: Session,
     action: str,
     resource_type: str,
-    resource_id: UUID | None = None,
+    resource_id: UUID | str | None = None,
     user_id: UUID | None = None,
     details: str | None = None,
 ) -> AuditLog:
@@ -20,15 +20,24 @@ def create_audit_log(
         user_id=user_id,
         action=action,
         resource_type=resource_type,
-        resource_id=resource_id,
+        resource_id=(
+            str(resource_id)
+            if resource_id is not None
+            else None
+        ),
         details=details,
     )
 
-    db.add(audit_log)
-    db.commit()
-    db.refresh(audit_log)
+    try:
+        db.add(audit_log)
+        db.commit()
+        db.refresh(audit_log)
 
-    return audit_log
+        return audit_log
+
+    except Exception:
+        db.rollback()
+        raise
 
 
 def get_user_audit_logs(

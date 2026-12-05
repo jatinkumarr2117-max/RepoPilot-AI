@@ -1,4 +1,5 @@
 
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
-from app.models.repository import Repository
 from app.schemas.repository import RepositoryCreate, RepositoryResponse
+
 from app.services.repository import (
     create_repository,
     get_user_repositories,
@@ -16,11 +17,42 @@ from app.services.repository import (
     delete_repository,
 )
 
+from app.services.audit_log import create_audit_log
+
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/repositories",
     tags=["Repositories"],
 )
+
+
+def record_repository_audit(
+    db: Session,
+    user_id: UUID,
+    repository_id: UUID,
+    action: str,
+    details: str,
+) -> None:
+    """Record a repository event without interrupting the main operation."""
+
+    try:
+        create_audit_log(
+            db=db,
+            action=action,
+            resource_type="repository",
+            resource_id=repository_id,
+            user_id=user_id,
+            details=details,
+        )
+
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "Failed to create audit log for repository %s",
+            repository_id,
+        )
 
 
 @router.post(
@@ -34,7 +66,7 @@ def add_repository(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        return create_repository(
+        repository = create_repository(
             db,
             repository_data,
             current_user.id,
@@ -45,6 +77,16 @@ def add_repository(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(error),
         )
+
+    record_repository_audit(
+        db=db,
+        user_id=current_user.id,
+        repository_id=repository.id,
+        action="repository.created",
+        details=f"Repository '{repository.full_name or repository.name}' was added.",
+    )
+
+    return repository
 
 
 @router.get(
@@ -106,6 +148,17 @@ def remove_repository(
             detail="Repository not found",
         )
 
+    # Save the repository name before deleting it.
+    repository_name = repository.full_name or repository.name
+
     delete_repository(db, repository)
+
+    record_repository_audit(
+        db=db,
+        user_id=current_user.id,
+        repository_id=repository_id,
+        action="repository.deleted",
+        details=f"Repository '{repository_name}' was deleted.",
+    )
 
     return None

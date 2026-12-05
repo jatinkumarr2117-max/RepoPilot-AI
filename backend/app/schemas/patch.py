@@ -2,7 +2,13 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class PatchCreate(BaseModel):
+    file_path: str = Field(min_length=1, max_length=500)
+    original_code: str = Field(min_length=1)
+    proposed_code: str = Field(min_length=1)
 
 
 class PatchResponse(BaseModel):

@@ -10,7 +10,7 @@ class AuditLogResponse(BaseModel):
     user_id: UUID | None
     action: str
     resource_type: str
-    resource_id: UUID | None
+    resource_id: str | None
     details: str | None
     created_at: datetime
 

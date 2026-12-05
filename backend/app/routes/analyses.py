@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 from uuid import UUID
 import logging
@@ -16,6 +17,7 @@ from app.services.analyses import (
     get_analysis_by_id,
 )
 
+from app.services.audit_log import create_audit_log
 from app.tasks.analysis_tasks import process_analysis
 
 
@@ -78,6 +80,24 @@ def start_analysis(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Analysis service is temporarily unavailable. Please retry.",
         ) from error
+
+    # Record the successful analysis submission.
+    try:
+        create_audit_log(
+            db=db,
+            action="analysis.started",
+            resource_type="analysis",
+            resource_id=analysis.id,
+            user_id=current_user.id,
+            details="Analysis successfully submitted to the background queue.",
+        )
+
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "Failed to create audit log for analysis %s",
+            analysis.id,
+        )
 
     return analysis
 

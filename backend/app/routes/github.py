@@ -1,3 +1,5 @@
+
+import logging
 import secrets
 from datetime import datetime, timezone
 from uuid import UUID
@@ -82,6 +84,10 @@ from app.services.github_tags import (
     get_github_tags as list_github_tags,
 )
 
+from app.services.audit_log import create_audit_log
+
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/auth/github",
@@ -93,6 +99,44 @@ redis_client = Redis.from_url(
     f"{settings.REDIS_URL}/2",
     decode_responses=True,
 )
+
+
+def record_github_audit(
+    user_id: UUID,
+    action: str,
+    details: str,
+    resource_id: UUID | str | None = None,
+    resource_type: str = "github_account",
+) -> None:
+    """
+    Record GitHub activity without interrupting the main operation.
+
+    A separate database session is used so audit logging does not
+    interfere with the request's existing database transaction.
+    """
+
+    db = SessionLocal()
+
+    try:
+        create_audit_log(
+            db=db,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            user_id=user_id,
+            details=details,
+        )
+
+    except Exception:
+        db.rollback()
+
+        logger.exception(
+            "Failed to create GitHub audit log: %s",
+            action,
+        )
+
+    finally:
+        db.close()
 
 
 def build_repository_full_name(
@@ -240,6 +284,17 @@ async def github_callback(
         finally:
             db.close()
 
+        # Record successful GitHub account connection.
+        record_github_audit(
+            user_id=UUID(user_id),
+            action="github.connected",
+            resource_id=str(github_user_id),
+            details=(
+                f"GitHub account '{github_username}' "
+                "was connected successfully."
+            ),
+        )
+
         return {
             "connected": True,
             "github_username": github_username,
@@ -251,6 +306,8 @@ async def github_callback(
         raise
 
     except Exception:
+        logger.exception("GitHub OAuth callback failed")
+
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="GitHub account connection failed",
@@ -299,6 +356,12 @@ def github_account_disconnect(
             detail="No GitHub account is connected",
         )
 
+    record_github_audit(
+        user_id=current_user.id,
+        action="github.disconnected",
+        details="GitHub account was disconnected.",
+    )
+
     return {
         "disconnected": True,
         "message": "GitHub account disconnected successfully",
@@ -323,6 +386,16 @@ def github_repositories(
         repositories = list_github_repositories(
             db=db,
             user_id=current_user.id,
+        )
+
+        record_github_audit(
+            user_id=current_user.id,
+            action="github.repositories_synced",
+            resource_type="github_repository",
+            details=(
+                f"Successfully synchronized "
+                f"{len(repositories)} GitHub repositories."
+            ),
         )
 
         return {
