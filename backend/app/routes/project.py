@@ -8,13 +8,16 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
+
 from app.schemas.project import ProjectCreate, ProjectResponse
+from app.schemas.project_dashboard import ProjectDashboardResponse
 
 from app.services.project import (
     create_project,
     get_user_projects,
     get_project_by_id,
     delete_project,
+    get_project_dashboard,
 )
 
 from app.services.audit_log import create_audit_log
@@ -78,7 +81,7 @@ def add_project(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
-        )
+        ) from error
 
     record_project_audit(
         db=db,
@@ -103,6 +106,30 @@ def list_projects(
         db,
         current_user.id,
     )
+
+
+@router.get(
+    "/{project_id}/dashboard",
+    response_model=ProjectDashboardResponse,
+)
+def retrieve_project_dashboard(
+    project_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    dashboard = get_project_dashboard(
+        db,
+        project_id,
+        current_user.id,
+    )
+
+    if not dashboard:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+
+    return dashboard
 
 
 @router.get(
@@ -150,7 +177,6 @@ def remove_project(
             detail="Project not found",
         )
 
-    # Save the name before deleting the database record.
     project_name = project.name
 
     delete_project(db, project)

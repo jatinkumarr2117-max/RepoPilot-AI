@@ -10,6 +10,23 @@ from app.models.project import Project
 from app.models.repository import Repository
 
 
+def get_owned_analysis(
+    db: Session,
+    analysis_id: UUID,
+    owner_id: UUID,
+) -> Analysis | None:
+
+    return db.scalar(
+        select(Analysis)
+        .join(Project, Analysis.project_id == Project.id)
+        .join(Repository, Project.repository_id == Repository.id)
+        .where(
+            (Analysis.id == analysis_id)
+            & (Repository.owner_id == owner_id)
+        )
+    )
+
+
 def create_finding(
     db: Session,
     analysis_id: UUID,
@@ -22,14 +39,10 @@ def create_finding(
     line_number: int | None = None,
 ) -> Finding:
 
-    analysis = db.scalar(
-        select(Analysis)
-        .join(Project, Analysis.project_id == Project.id)
-        .join(Repository, Project.repository_id == Repository.id)
-        .where(
-            (Analysis.id == analysis_id)
-            & (Repository.owner_id == owner_id)
-        )
+    analysis = get_owned_analysis(
+        db,
+        analysis_id,
+        owner_id,
     )
 
     if not analysis:
@@ -58,16 +71,19 @@ def get_analysis_findings(
     owner_id: UUID,
 ) -> list[Finding]:
 
+    analysis = get_owned_analysis(
+        db,
+        analysis_id,
+        owner_id,
+    )
+
+    if not analysis:
+        raise ValueError("Analysis not found")
+
     return list(
         db.scalars(
             select(Finding)
-            .join(Analysis, Finding.analysis_id == Analysis.id)
-            .join(Project, Analysis.project_id == Project.id)
-            .join(Repository, Project.repository_id == Repository.id)
-            .where(
-                (Analysis.id == analysis_id)
-                & (Repository.owner_id == owner_id)
-            )
+            .where(Finding.analysis_id == analysis_id)
             .order_by(Finding.created_at.desc())
         ).all()
     )

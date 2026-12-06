@@ -1,11 +1,14 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.project import Project
 from app.models.repository import Repository
+from app.models.analysis import Analysis
+from app.models.finding import Finding
+from app.models.patch import Patch
 from app.schemas.project import ProjectCreate
 
 
@@ -78,3 +81,76 @@ def delete_project(
 
     db.delete(project)
     db.commit()
+
+
+def get_project_dashboard(
+    db: Session,
+    project_id: UUID,
+    owner_id: UUID,
+) -> dict | None:
+
+    project = get_project_by_id(
+        db,
+        project_id,
+        owner_id,
+    )
+
+    if not project:
+        return None
+
+    total_analyses = db.scalar(
+        select(func.count(Analysis.id))
+        .where(Analysis.project_id == project_id)
+    ) or 0
+
+    completed_analyses = db.scalar(
+        select(func.count(Analysis.id))
+        .where(
+            (Analysis.project_id == project_id)
+            & (Analysis.status == "completed")
+        )
+    ) or 0
+
+    failed_analyses = db.scalar(
+        select(func.count(Analysis.id))
+        .where(
+            (Analysis.project_id == project_id)
+            & (Analysis.status == "failed")
+        )
+    ) or 0
+
+    total_findings = db.scalar(
+        select(func.count(Finding.id))
+        .join(Analysis, Finding.analysis_id == Analysis.id)
+        .where(Analysis.project_id == project_id)
+    ) or 0
+
+    total_patches = db.scalar(
+        select(func.count(Patch.id))
+        .join(Finding, Patch.finding_id == Finding.id)
+        .join(Analysis, Finding.analysis_id == Analysis.id)
+        .where(Analysis.project_id == project_id)
+    ) or 0
+
+    recent_analyses = list(
+        db.scalars(
+            select(Analysis)
+            .where(Analysis.project_id == project_id)
+            .order_by(Analysis.created_at.desc())
+            .limit(5)
+        ).all()
+    )
+
+    return {
+        "project_id": project.id,
+        "name": project.name,
+        "description": project.description,
+        "status": project.status,
+        "created_at": project.created_at,
+        "total_analyses": total_analyses,
+        "completed_analyses": completed_analyses,
+        "failed_analyses": failed_analyses,
+        "total_findings": total_findings,
+        "total_patches": total_patches,
+        "recent_analyses": recent_analyses,
+    }

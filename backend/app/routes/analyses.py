@@ -9,12 +9,15 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
+
 from app.schemas.analyses import AnalysisResponse
+from app.schemas.analyses import AnalysisSummaryResponse
 
 from app.services.analyses import (
     create_analysis,
     get_user_analyses,
     get_analysis_by_id,
+    get_analysis_summary,
 )
 
 from app.services.audit_log import create_audit_log
@@ -50,7 +53,7 @@ def start_analysis(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
-        )
+        ) from error
 
     try:
         process_analysis.delay(str(analysis.id))
@@ -81,7 +84,6 @@ def start_analysis(
             detail="Analysis service is temporarily unavailable. Please retry.",
         ) from error
 
-    # Record the successful analysis submission.
     try:
         create_audit_log(
             db=db,
@@ -114,6 +116,30 @@ def list_analyses(
         db,
         current_user.id,
     )
+
+
+@router.get(
+    "/{analysis_id}/summary",
+    response_model=AnalysisSummaryResponse,
+)
+def retrieve_analysis_summary(
+    analysis_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    summary = get_analysis_summary(
+        db,
+        analysis_id,
+        current_user.id,
+    )
+
+    if not summary:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Analysis not found",
+        )
+
+    return summary
 
 
 @router.get(

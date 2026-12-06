@@ -55,9 +55,8 @@ def add_finding(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
-        )
+        ) from error
 
-    # Record the successful finding creation.
     try:
         create_audit_log(
             db=db,
@@ -91,11 +90,18 @@ def list_findings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return get_analysis_findings(
-        db,
-        analysis_id,
-        current_user.id,
-    )
+    try:
+        return get_analysis_findings(
+            db,
+            analysis_id,
+            current_user.id,
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        ) from error
 
 
 @router.get(

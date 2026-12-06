@@ -1,4 +1,3 @@
-
 import logging
 from uuid import UUID
 
@@ -7,14 +6,24 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+
 from app.models.user import User
-from app.schemas.repository import RepositoryCreate, RepositoryResponse
+
+from app.schemas.repository import (
+    RepositoryCreate,
+    RepositoryResponse,
+)
+
+from app.schemas.repository_dashboard import (
+    RepositoryDashboardResponse,
+)
 
 from app.services.repository import (
     create_repository,
     get_user_repositories,
     get_repository_by_id,
     delete_repository,
+    get_repository_dashboard,
 )
 
 from app.services.audit_log import create_audit_log
@@ -49,6 +58,7 @@ def record_repository_audit(
 
     except Exception:
         db.rollback()
+
         logger.exception(
             "Failed to create audit log for repository %s",
             repository_id,
@@ -83,7 +93,10 @@ def add_repository(
         user_id=current_user.id,
         repository_id=repository.id,
         action="repository.created",
-        details=f"Repository '{repository.full_name or repository.name}' was added.",
+        details=(
+            f"Repository '{repository.full_name or repository.name}' "
+            "was added."
+        ),
     )
 
     return repository
@@ -100,6 +113,33 @@ def list_repositories(
     return get_user_repositories(
         db,
         current_user.id,
+    )
+
+
+@router.get(
+    "/{repository_id}/dashboard",
+    response_model=RepositoryDashboardResponse,
+)
+def retrieve_repository_dashboard(
+    repository_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repository = get_repository_by_id(
+        db,
+        repository_id,
+        current_user.id,
+    )
+
+    if not repository:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Repository not found",
+        )
+
+    return get_repository_dashboard(
+        db,
+        repository,
     )
 
 
@@ -148,7 +188,6 @@ def remove_repository(
             detail="Repository not found",
         )
 
-    # Save the repository name before deleting it.
     repository_name = repository.full_name or repository.name
 
     delete_repository(db, repository)
