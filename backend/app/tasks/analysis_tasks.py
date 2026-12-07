@@ -1,23 +1,18 @@
+
 from datetime import datetime, timezone
 from uuid import UUID
 
 from app.core.celery_app import celery_app
 from app.core.database import SessionLocal
 from app.models.analysis import Analysis
+from app.schemas.analysis_result import AnalysisResultCreate
+from app.services.analysis_results import save_analysis_result
 
 
 @celery_app.task(
     name="app.tasks.analysis_tasks.process_analysis"
 )
 def process_analysis(analysis_id: str):
-    """
-    Background task for processing repository analysis.
-
-    Updates the analysis record before the AI engine
-    is connected to the actual analysis pipeline.
-
-    Handles failures by updating the database status.
-    """
 
     db = SessionLocal()
     analysis_uuid = None
@@ -29,12 +24,19 @@ def process_analysis(analysis_id: str):
         # Find the analysis record.
         analysis = db.get(Analysis, analysis_uuid)
 
-        # Stop if the analysis does not exist.
-        if not analysis:
+        if analysis is None:
             return {
                 "analysis_id": analysis_id,
                 "status": "not_found",
                 "message": "Analysis record does not exist",
+            }
+
+        # Prevent duplicate processing.
+        if analysis.status != "queued":
+            return {
+                "analysis_id": analysis_id,
+                "status": analysis.status,
+                "message": "Analysis is not queued",
             }
 
         # Mark the analysis as processing.
@@ -44,31 +46,25 @@ def process_analysis(analysis_id: str):
 
         db.commit()
 
+        # AI/ML integration will be connected here later.
+        # The task waits for actual results from the AI/ML component.
         return {
             "analysis_id": analysis_id,
             "status": "processing",
-            "message": (
-                "Analysis accepted for AI engine integration"
-            ),
+            "message": "Analysis started and awaiting AI/ML results",
         }
 
     except Exception:
-        # Roll back any incomplete database transaction.
         db.rollback()
 
-        # Try to record the failure in PostgreSQL.
+        # Mark the analysis as failed if processing encounters an error.
         if analysis_uuid is not None:
             try:
-                analysis = db.get(
-                    Analysis,
-                    analysis_uuid,
-                )
+                analysis = db.get(Analysis, analysis_uuid)
 
-                if analysis:
+                if analysis and analysis.status in ("queued", "processing"):
                     analysis.status = "failed"
-                    analysis.completed_at = datetime.now(
-                        timezone.utc
-                    )
+                    analysis.completed_at = datetime.now(timezone.utc)
                     analysis.summary = (
                         "Analysis processing failed. Please retry."
                     )
@@ -78,9 +74,24 @@ def process_analysis(analysis_id: str):
             except Exception:
                 db.rollback()
 
-        # Notify Celery that the task failed.
         raise
 
     finally:
-        # Always close the database session.
+        db.close()
+
+
+def complete_analysis(
+    analysis_id: str,
+    result: AnalysisResultCreate,
+):
+    db = SessionLocal()
+
+    try:
+        return save_analysis_result(
+            db=db,
+            analysis_id=UUID(analysis_id),
+            result=result,
+        )
+
+    finally:
         db.close()
