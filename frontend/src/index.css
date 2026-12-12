@@ -1,0 +1,369 @@
+@import "tailwindcss";
+
+/* =========================================
+   1. DARK THEME — DEFAULT
+========================================= */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --midnight: #160A0F;
+  --charcoal: #260D17;
+  --panel: #351923;
+  --burgundy: #5B1728;
+  --crimson: #8B263D;
+  --crimson-light: #B14A62;
+
+  --ivory: #F4EBDD;
+  --muted-rose: #B98A91;
+  --rose-accent: #D8B7A0;
+
+  --text-primary: #F4EBDD;
+  --text-secondary: #B98A91;
+  --border-color: rgba(244, 235, 221, 0.12);
+
+  --page-background: #160A0F;
+  --card-background: rgba(38, 13, 23, 0.88);
+  --input-background: rgba(22, 10, 15, 0.7);
+}
+
+/* =========================================
+   2. LIGHT THEME
+========================================= */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --midnight: #F7F2EF;
+  --charcoal: #EFE3E2;
+  --panel: #FFFFFF;
+  --burgundy: #6D2638;
+  --crimson: #8B263D;
+  --crimson-light: #A83F58;
+
+  --ivory: #24151A;
+  --muted-rose: #765A60;
+  --rose-accent: #8B263D;
+
+  --text-primary: #24151A;
+  --text-secondary: #765A60;
+  --border-color: rgba(91, 23, 40, 0.15);
+
+  --page-background: #F7F2EF;
+  --card-background: rgba(255, 255, 255, 0.94);
+  --input-background: #FFFFFF;
+}
+
+/* =========================================
+   3. SYSTEM THEME
+========================================= */
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+
+    --midnight: #F7F2EF;
+    --charcoal: #EFE3E2;
+    --panel: #FFFFFF;
+    --burgundy: #6D2638;
+    --crimson: #8B263D;
+    --crimson-light: #A83F58;
+
+    --ivory: #24151A;
+    --muted-rose: #765A60;
+    --rose-accent: #8B263D;
+
+    --text-primary: #24151A;
+    --text-secondary: #765A60;
+    --border-color: rgba(91, 23, 40, 0.15);
+
+    --page-background: #F7F2EF;
+    --card-background: rgba(255, 255, 255, 0.94);
+    --input-background: #FFFFFF;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+  }
+}
+
+/* =========================================
+   4. GLOBAL STYLES
+========================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--page-background);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: Inter, system-ui, sans-serif;
+  background: var(--page-background);
+  color: var(--text-primary);
+  overflow-x: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--crimson);
+  color: #FFFFFF;
+}
+
+/* =========================================
+   5. SCROLLBAR
+========================================= */
+
+::-webkit-scrollbar {
+  width: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--midnight);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--burgundy);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--crimson-light);
+}
+
+/* =========================================
+   6. APPLICATION BACKGROUND
+========================================= */
+
+.app-background {
+  position: relative;
+  isolation: isolate;
+  overflow-x: hidden;
+
+  background:
+    radial-gradient(
+      ellipse at 15% 15%,
+      rgba(139, 38, 61, 0.20),
+      transparent 40%
+    ),
+    radial-gradient(
+      ellipse at 85% 45%,
+      rgba(91, 23, 40, 0.24),
+      transparent 45%
+    ),
+    var(--page-background);
+}
+
+.app-background::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background-image:
+    linear-gradient(
+      rgba(177, 74, 98, 0.07) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(177, 74, 98, 0.07) 1px,
+      transparent 1px
+    );
+
+  background-size: 55px 55px;
+
+  mask-image: linear-gradient(
+    to bottom,
+    black,
+    transparent 95%
+  );
+}
+
+.app-background::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  right: -180px;
+  width: 420px;
+  height: 420px;
+  z-index: -1;
+  pointer-events: none;
+
+  background: radial-gradient(
+    circle,
+    rgba(139, 38, 61, 0.16),
+    transparent 70%
+  );
+
+  filter: blur(45px);
+}
+
+/* =========================================
+   7. LIGHT THEME COMPONENTS
+========================================= */
+
+:root[data-theme="light"] .app-background {
+  background:
+    radial-gradient(
+      ellipse at 15% 15%,
+      rgba(139, 38, 61, 0.07),
+      transparent 45%
+    ),
+    var(--page-background);
+}
+
+:root[data-theme="light"] .glass-panel {
+  background: var(--card-background);
+  border-color: var(--border-color);
+  box-shadow:
+    0 8px 32px rgba(55, 25, 35, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* =========================================
+   8. SYSTEM LIGHT THEME COMPONENTS
+========================================= */
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .app-background {
+    background:
+      radial-gradient(
+        ellipse at 15% 15%,
+        rgba(139, 38, 61, 0.07),
+        transparent 45%
+      ),
+      var(--page-background);
+  }
+
+  :root[data-theme="system"] .glass-panel {
+    background: var(--card-background);
+    border-color: var(--border-color);
+    box-shadow:
+      0 8px 32px rgba(55, 25, 35, 0.07),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+}
+
+/* =========================================
+   9. LIGHT THEME UTILITY OVERRIDES
+========================================= */
+
+:root[data-theme="light"] [class*="text-[#F4EBDD]"] {
+  color: var(--text-primary) !important;
+}
+
+:root[data-theme="light"] [class*="text-[#B98A91]"] {
+  color: var(--text-secondary) !important;
+}
+
+:root[data-theme="light"] [class*="bg-[#160A0F]"] {
+  background-color: #F5ECEA !important;
+}
+
+:root[data-theme="light"] [class*="bg-[#260D17]"] {
+  background-color: #FFFFFF !important;
+}
+
+:root[data-theme="light"] [class*="border-[#B14A62]"] {
+  border-color: var(--border-color) !important;
+}
+
+/* =========================================
+   10. SYSTEM LIGHT UTILITY OVERRIDES
+========================================= */
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] [class*="text-[#F4EBDD]"] {
+    color: var(--text-primary) !important;
+  }
+
+  :root[data-theme="system"] [class*="text-[#B98A91]"] {
+    color: var(--text-secondary) !important;
+  }
+
+  :root[data-theme="system"] [class*="bg-[#160A0F]"] {
+    background-color: #F5ECEA !important;
+  }
+
+  :root[data-theme="system"] [class*="bg-[#260D17]"] {
+    background-color: #FFFFFF !important;
+  }
+
+  :root[data-theme="system"] [class*="border-[#B14A62]"] {
+    border-color: var(--border-color) !important;
+  }
+}
+
+/* =========================================
+   11. 3D EFFECTS
+========================================= */
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.perspective-container {
+  perspective: 1200px;
+}
+
+.interactive-3d {
+  transform-style: preserve-3d;
+
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.interactive-3d:hover {
+  transform:
+    translateY(-5px)
+    rotateX(2deg)
+    rotateY(-2deg);
+}
+
+.burgundy-glow {
+  box-shadow:
+    0 0 25px rgba(139, 38, 61, 0.20),
+    0 0 60px rgba(139, 38, 61, 0.08);
+}
+
+.rose-glow {
+  box-shadow:
+    0 0 20px rgba(216, 183, 160, 0.16);
+}
+
+/* =========================================
+   12. ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
