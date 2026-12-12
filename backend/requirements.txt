@@ -13,3 +13,7 @@ httpx
 pytest
 pytest-cov
 ruff
+celery[redis]
+redis
+PyGithub
+cryptography
