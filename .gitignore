@@ -42,3 +42,5 @@ coverage.xml
 
 # Docker runtime data
 docker-data/
+
+ai_engine/data/
