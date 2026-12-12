@@ -1,14 +1,18 @@
 
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+)
 
 
 class UserCreate(BaseModel):
-    username: str = Field(
-        min_length=3,
-        max_length=50,
-        pattern=r"^[a-zA-Z0-9_]+$",
+    name: str = Field(
+        min_length=1,
+        max_length=100,
     )
 
     email: EmailStr
@@ -21,8 +25,9 @@ class UserCreate(BaseModel):
 
 class UserResponse(BaseModel):
     id: UUID
-    username: str
+    name: str
     email: EmailStr
+    email_verified: bool
     is_active: bool
 
     model_config = ConfigDict(from_attributes=True)

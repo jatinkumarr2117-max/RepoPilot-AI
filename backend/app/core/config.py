@@ -3,11 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
 
-class Settings:
-    pass
-
-
 class Settings(BaseSettings):
+
     APP_NAME: str = "RepoPilot AI"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
@@ -59,4 +56,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-  
