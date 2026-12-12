@@ -1,9 +1,6 @@
-
-
 from pathlib import Path
 import subprocess
 import time
-
 
 DOCKER_IMAGE = "repopilot-test-runner:local"
 
